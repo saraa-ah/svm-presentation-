@@ -99,3 +99,4 @@ jupyter notebook
 ```
 
 Open any of the five notebooks in `notebooks/` (`01_batch_gd.ipynb` through `05_adam.ipynb`) and run **Kernel → Restart & Run All**. Each notebook is completely self-contained, loads `data/seeds_dataset.txt` via relative paths, and saves its convergence curve and 3×3 confusion matrix to `results/plots/`.
+23\12 
