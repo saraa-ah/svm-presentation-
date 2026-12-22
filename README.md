@@ -1,9 +1,15 @@
 # Multi-Class Kernel SVM Classification Using Five Optimizers with Momentum
 
 ## 1. Project Overview
+- Classification of wheat seeds into three classes based on seven geometric features.
+- why svm? - Supervised learning algorithm, Finds the optimal decision boundary between classes ,Maximizes the margin to improve generalization.
+- - RBF Kernel: Handles non-linear relationships.
+- One-vs-Rest (OvR): Handles multi-class classification.
+
 This project implements multi-class classification on the **Wheat Seeds** dataset using a **One-vs-Rest (OvR) Radial Basis Function (RBF) Kernel Support Vector Machine (SVM)** written from scratch in NumPy. Five independent Jupyter notebooks compare five first-order optimization algorithms with momentum under identical stratified splits, preprocessing, kernel representation, and validation-only hyperparameter selection.
 
 ## 2. Dataset
+
 - **Kaggle Source:** [Seeds Dataset (rwzhang/seeds-dataset)](https://www.kaggle.com/datasets/rwzhang/seeds-dataset)
 - **Original UCI Reference:** [UCI Seeds Dataset](https://archive.ics.uci.edu/dataset/236/seeds) (Charytanowicz et al., 2010; verified exact match across all `210 × 8` values)
 - **Location:** `data/seeds_dataset.txt` (headerless, tab-delimited)
@@ -11,6 +17,7 @@ This project implements multi-class classification on the **Wheat Seeds** datase
   - Class `1`: **Kama** (`70`)
   - Class `2`: **Rosa** (`70`)
   - Class `3`: **Canadian** (`70`)
+  - no class impalnce (balanced dataset) 
 
 ## 3. Data Preprocessing & Splitting
 - **Audit:** `0` missing values, `0` non-finite values, `0` exact duplicate rows, `0` duplicate feature vectors, and `0` conflicting labels. All `210` original samples and all `7` input features are retained.
@@ -18,22 +25,23 @@ This project implements multi-class classification on the **Wheat Seeds** datase
   - **Train (`147`):** `49` Kama, `49` Rosa, `49` Canadian
   - **Validation (`31`):** `11` Kama, `10` Rosa, `10` Canadian
   - **Test (`32`):** `10` Kama, `11` Rosa, `11` Canadian
-- **Scaling:** `StandardScaler` is fitted strictly on the Training set and applied to Validation and Test sets to prevent data leakage.
+- **Scaling:** `StandardScaler`  is fitted strictly on the Training set and applied to Validation and Test sets to prevent data leakage, RBF kernal based on distance between data points.
 
 ## 4. Multi-Class RBF Kernel SVM Methodology
 
 ### RBF Kernel & Exact Finite Training-Span Representation
-$$K(x, z) = \exp\!\left(-\gamma \|x - z\|_2^2\right), \qquad \gamma = 0.2$$
+-RBF Kernel:Used to measure similarity between data points and create non-linear decision boundaries.
+$$K(x, z) = \exp\!\left(-\gamma \|x - z\|_2^2\right), \qquad ***\gamma = 0.2$$
 
 By the Representer Theorem, each class decision function lies in the span of the training kernels. Computing the eigendecomposition of the symmetrized positive semidefinite training Gram matrix $K = U D U^\top$ (retaining eigenvalues $> 10^{-12}\lambda_{\max}$, numerical rank `147/147`, relative Gram reconstruction error $8.619 \times 10^{-15}$) defines:
 $$Z_{\text{train}} = U D^{1/2}, \qquad Z(x) = K(x, X_{\text{train}}) U D^{-1/2}.$$
 
-With $\alpha_c = U D^{-1/2} w_c$, the decision function $f_c(x) = Z(x)w_c + b_c = K(x, X_{\text{train}})\alpha_c + b_c$ and regularizer $\|w_c\|_2^2 = \alpha_c^\top K \alpha_c$ are mathematically equivalent to the exact RKHS RBF Kernel SVM (verified numerically across all five notebooks: max score equivalence error $\le 1.38 \times 10^{-14}$, max regularizer equivalence error $\le 2.43 \times 10^{-12}$). The kernel basis is constructed strictly from Training samples, and Test projections are computed only after validation selection.
+-Built the Kernel Matrix using training data only. With $\alpha_c = U D^{-1/2} w_c$, the decision function $f_c(x) = Z(x)w_c + b_c = K(x, X_{\text{train}})\alpha_c + b_c$ and regularizer $\|w_c\|_2^2 = \alpha_c^\top K \alpha_c$ are mathematically equivalent to the exact RKHS RBF Kernel SVM (verified numerically across all five notebooks: max score equivalence error $\le 1.38 \times 10^{-14}$, max regularizer equivalence error $\le 2.43 \times 10^{-12}$). The kernel basis is constructed strictly from Training samples, and Test projections are computed only after validation selection.
 
 ### One-vs-Rest (OvR) Strategy, Hinge Loss & Subgradients
 Three independent binary RBF Kernel SVMs are trained, one per class $c \in \{1, 2, 3\}$, with binary targets $y_i^{(c)} = +1$ if $y_i = c$ and $-1$ otherwise, and independent parameters $(w_c, b_c)$ and optimizer states. Multi-class predictions map the three scores to the original class labels via:
 $$\hat{y}(x) = \arg\max_{c \in \{1, 2, 3\}} f_c(x) \in \{1, 2, 3\}.$$
-
+***Each classification shows decision score .
 Mean OvR Hinge Loss is reported separately from the regularized training objective ($\lambda = 0.001$):
 $$L_{\text{OvR}} = \frac{1}{3m}\sum_{c=1}^{3}\sum_{i=1}^{m}\max\!\bigl(0,\, 1 - y_i^{(c)} f_c(x_i)\bigr), \qquad J_{\text{OvR}} = \frac{1}{3}\sum_{c=1}^{3}\left(\frac{\lambda}{2}\|w_c\|_2^2 + L_{\text{hinge}}^{(c,\text{train})}\right).$$
 
@@ -43,7 +51,7 @@ $$g_{w_c} = \lambda w_c - \frac{1}{|B|}\sum_{i \in B} a_i^{(c)} y_i^{(c)} Z_i, \
 Analytical subgradients were verified against central finite differences at differentiable points across all three classifiers (max absolute error $1.868 \times 10^{-10}$), and converged solutions closely match an independent `sklearn.svm.SVC` OvR benchmark ($C = 1/(n_{\text{train}}\lambda) \approx 6.8027$, mean regularized training objective `0.053622`).
 
 ## 5. Hyperparameter Selection & Five Optimizers with Momentum
-Common model hyperparameters were selected strictly on Validation data from a predefined screening grid ($\gamma \in \{0.05, 0.1, 0.2, 0.5\}$, $\lambda \in \{0.001, 0.005, 0.01, 0.05\}$, mini-batch size $\in \{16, 32\}$, epochs $\in \{100, 150, 200\}$), choosing $\gamma = 0.2$, $\lambda = 0.001$, `EPOCHS = 200`, and `MINI_BATCH_SIZE = 16` (`9` full batches of `16` plus `1` final incomplete batch of `3`, yielding `10` updates per epoch per classifier). Each notebook selects its learning rate strictly on Validation data using **Macro Validation F1** as primary criterion, **Validation Mean OvR Hinge Loss** as tie-breaker, and smallest learning rate secondarily.
+Common model hyperparameters were selected strictly o** Validation data from a predefined screening grid ($\gamma \in \{0.05, 0.1, 0.2, 0.5\}$, $\lambda \in \{0.001, 0.005, 0.01, 0.05\}$, mini-batch size $\in \{16, 32\}$, epochs $\in \{100, 150, 200\}$), choosing $\gamma = 0.2$, $\lambda = 0.001$, `EPOCHS = 200`, and `MINI_BATCH_SIZE = 16` (`9` full batches of `16` plus `1` final incomplete batch of `3`, yielding `10` updates per epoch per classifier). Each notebook selects its learning rate strictly on Validation data using **Macro Validation F1** as primary criterion, **Validation Mean OvR Hinge Loss** as tie-breaker, and smallest learning rate secondarily high validation macro F1 .
 
 | Notebook | Optimizer | Momentum Mechanism | Batch Size | Updates / Classifier | Total Updates (3 OvR) |
 |---|---|---|---:|---:|---:|
@@ -71,7 +79,7 @@ Each notebook reports Training, Validation, and Test **Accuracy**, **Macro Preci
 All five optimizers tied on Validation Accuracy (`0.935484`) and Macro Validation F1 (`0.934921`), matching the independent `sklearn.svm.SVC` OvR reference (`Val F1 = 0.934921`, `Test Acc = 0.812500`, `Test F1 = 0.808903`, `Train Obj = 0.053622`). All 17 plots (5 loss curves, 5 3×3 confusion matrices, and 7 comparison charts) are saved in `results/plots/`.
 
 ### Best Optimizer & Justification
-**Adam (`LR = 0.005`)** ranks first strictly under the validation-only selection protocol: while all five optimizers tied on Macro Validation F1 (`0.934921`), Adam achieved the lowest Validation Mean OvR Hinge Loss (`0.090986`) with `6,000` total updates (`5.059 s`), and also recorded the highest Test Macro F1 (`0.811111`) on the primary split.
+**Adam (`LR = 0.005`)** ranks first strictly under the validation-only selection protocol: while all five optimizers tied on Macro Validation F1 (`0.934921`), Adam achieved the lowest Validation Mean OvR Hinge Loss (`0.090986`) with `6,000` total updates (`5.059 s`), and also recorded the highest Test Macro F1 (`0.811111`) on the primary split ** least validation loss high macro f1 score least time.
 
 ## 8. Five-Seed Robustness Summary & Methodological Limitations
 Repeating the identical validation-only pipeline across five predefined random seeds (`42, 0, 7, 123, 2024`) without retuning demonstrates consistent generalization matching the exact `sklearn.svm.SVC` OvR benchmark:
